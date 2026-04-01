@@ -1,0 +1,14 @@
+config {
+  type: "assertion",
+  description: "Calidad: toda OC debe tener proveedor asignado y moneda válida",
+  tags: ["quality", "referential"]
+}
+
+SELECT *
+FROM ${ref("compras")}
+WHERE ebeln IS NOT NULL
+  AND (
+    proveedor IS NULL
+    OR TRIM(proveedor) = ''
+    OR moneda NOT IN ('USD', 'EUR', 'MXN', 'GBP', 'JPY', 'CAD')
+  )

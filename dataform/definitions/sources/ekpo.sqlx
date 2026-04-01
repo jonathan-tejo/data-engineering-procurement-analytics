@@ -1,0 +1,7 @@
+config {
+  type: "declaration",
+  database: "procurement-pipeline-demo",
+  schema: "raw_procurement",
+  name: "ekpo",
+  description: "Tabla fuente SAP: Posiciones de Órdenes de Compra (EKPO). Cargada desde GCS."
+}

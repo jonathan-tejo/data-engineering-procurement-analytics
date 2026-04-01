@@ -1,0 +1,48 @@
+config {
+  type: "table",
+  schema: "procurement_analytics",
+  description: "KPIs ejecutivos de procurement: cumplimiento, ciclo, gasto y desviación",
+  tags: ["marts", "kpis"]
+}
+
+WITH base AS (
+  SELECT * FROM ${ref("compras")}
+),
+
+por_planta AS (
+  SELECT
+    werks,
+    COUNT(DISTINCT banfn)                                              AS total_solicitudes,
+    COUNT(DISTINCT ebeln)                                              AS total_oc,
+    SUM(valor_oc)                                                      AS gasto_total,
+    AVG(valor_oc)                                                      AS gasto_promedio_oc,
+    AVG(dias_sp_a_oc)                                                  AS tiempo_promedio_sp_a_oc,
+    AVG(dias_oc_a_entrega)                                             AS tiempo_promedio_oc_a_entrega,
+    AVG(dias_ciclo_total)                                              AS ciclo_promedio_total,
+    ROUND(SAFE_DIVIDE(COUNTIF(estado_entrega = 'entrega_completa'),
+          COUNTIF(estado_entrega IS NOT NULL)) * 100, 2)               AS pct_entregas_completas,
+    ROUND(SAFE_DIVIDE(COUNTIF(estado_entrega = 'sin_entrega'),
+          COUNTIF(estado_entrega IS NOT NULL)) * 100, 2)               AS pct_sin_entrega,
+    SUM(GREATEST(diferencia_entrega, 0))                               AS unidades_sobreentregadas,
+    SUM(GREATEST(-diferencia_entrega, 0))                              AS unidades_faltantes
+  FROM base
+  GROUP BY werks
+)
+
+SELECT
+  werks,
+  total_solicitudes,
+  total_oc,
+  ROUND(gasto_total, 2)                                               AS gasto_total_usd,
+  ROUND(gasto_promedio_oc, 2)                                         AS gasto_promedio_oc_usd,
+  ROUND(tiempo_promedio_sp_a_oc, 1)                                   AS dias_promedio_sp_a_oc,
+  ROUND(tiempo_promedio_oc_a_entrega, 1)                              AS dias_promedio_oc_a_entrega,
+  ROUND(ciclo_promedio_total, 1)                                      AS ciclo_promedio_dias,
+  pct_entregas_completas,
+  pct_sin_entrega,
+  100 - pct_entregas_completas - pct_sin_entrega                      AS pct_entregas_parciales,
+  unidades_sobreentregadas,
+  unidades_faltantes,
+  CURRENT_TIMESTAMP()                                                 AS _loaded_at
+FROM por_planta
+ORDER BY gasto_total_usd DESC

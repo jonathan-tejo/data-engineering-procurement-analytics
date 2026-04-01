@@ -1,0 +1,11 @@
+config {
+  type: "assertion",
+  description: "Calidad: valor de OC y cantidad solicitada deben ser estrictamente positivos",
+  tags: ["quality", "range"]
+}
+
+SELECT *
+FROM ${ref("compras")}
+WHERE valor_oc <= 0
+   OR cantidad_solicitada <= 0
+   OR (cantidad_programada IS NOT NULL AND cantidad_programada < 0)

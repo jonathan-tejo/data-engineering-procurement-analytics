@@ -1,0 +1,7 @@
+config {
+  type: "declaration",
+  database: "procurement-pipeline-demo",
+  schema: "raw_procurement",
+  name: "eban",
+  description: "Tabla fuente SAP: Solicitudes de Pedido (EBAN). Cargada desde GCS."
+}

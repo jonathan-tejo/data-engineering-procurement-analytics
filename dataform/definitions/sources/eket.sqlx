@@ -1,0 +1,7 @@
+config {
+  type: "declaration",
+  database: "procurement-pipeline-demo",
+  schema: "raw_procurement",
+  name: "eket",
+  description: "Tabla fuente SAP: Fechas de Entrega de OC (EKET). Cargada desde GCS."
+}

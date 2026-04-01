@@ -1,18 +1,45 @@
 # Python
 __pycache__/
 *.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+.coverage
+coverage.xml
+htmlcov/
 
 # Node
 node_modules/
+.dataform/
 
 # Terraform
 .terraform/
+.terraform.lock.hcl
 *.tfstate
 *.tfstate.*
+*.tfvars
+crash.log
 
-# Archivos temporales
-*.log
+# Pytest
+.pytest_cache/
+
+# IDE / Herramientas locales
 .DS_Store
+.qodo/
+.claude/
+*.log
 
-# Datos locales
+# Secretos y entorno
+.env
+*.env
+
+# Datos locales (no subir CSVs de datos sensibles)
 data/
+
+# Carpetas vacías de placeholder
+dashboard/

@@ -1,27 +1,59 @@
 config {
-  type: "table"
+  type: "table",
+  schema: "procurement_analytics",
+  description: "Tabla de hechos: ciclo completo SP → OC → Entrega por línea de compra",
+  tags: ["marts", "core"],
+  bigquery: {
+    partitionBy: "fecha_solicitud",
+    clusterBy: ["werks", "matnr", "proveedor"]
+  }
 }
 
 SELECT
-  eban.BANFN,
-  eban.BNFPO,
-  eban.MATNR,
-  eban.WERKS,
-  eban.BEDAT AS fecha_solicitud,
-  eban.MENGE AS cantidad_solicitada,
-  ekpo.EBELN,
-  ekpo.EBELP,
-  ekpo.NETWR AS valor_oc,
-  eket.EINDT AS fecha_entrega,
-  eket.MENGE AS cantidad_programada,
-  eket.WEMNG AS cantidad_entregada
-FROM
-  `${ref("eban")}` AS eban
-LEFT JOIN
-  `${ref("ekpo")}` AS ekpo
-ON
-  eban.BANFN = ekpo.BANFN AND eban.BNFPO = ekpo.BNFPO
-LEFT JOIN
-  `${ref("eket")}` AS eket
-ON
-  ekpo.EBELN = eket.EBELN AND ekpo.EBELP = eket.EBELP
+  -- Claves
+  sp.banfn,
+  sp.bnfpo,
+  oc.ebeln,
+  oc.ebelp,
+
+  -- Dimensiones
+  sp.matnr,
+  sp.werks,
+  sp.solicitante,
+  sp.tipo_documento,
+  sp.tipo_imputacion,
+  oc.proveedor,
+  oc.moneda,
+
+  -- Fechas
+  sp.fecha_solicitud,
+  oc.fecha_oc,
+  en.fecha_entrega_programada,
+
+  -- Cantidades y valores
+  sp.cantidad_solicitada,
+  oc.valor_oc,
+  en.cantidad_programada,
+  en.cantidad_entregada,
+
+  -- Métricas derivadas
+  ROUND(oc.valor_oc / NULLIF(sp.cantidad_solicitada, 0), 2)  AS precio_unitario,
+  en.cantidad_entregada - en.cantidad_programada             AS diferencia_entrega,
+
+  CASE
+    WHEN en.cantidad_entregada IS NULL OR en.cantidad_entregada = 0 THEN 'sin_entrega'
+    WHEN en.cantidad_entregada >= en.cantidad_programada           THEN 'entrega_completa'
+    ELSE 'entrega_parcial'
+  END                                                        AS estado_entrega,
+
+  DATE_DIFF(oc.fecha_oc, sp.fecha_solicitud, DAY)            AS dias_sp_a_oc,
+  DATE_DIFF(en.fecha_entrega_programada, oc.fecha_oc, DAY)   AS dias_oc_a_entrega,
+  DATE_DIFF(en.fecha_entrega_programada, sp.fecha_solicitud, DAY) AS dias_ciclo_total,
+
+  CURRENT_TIMESTAMP()                                        AS _loaded_at
+
+FROM ${ref("stg_eban")} AS sp
+LEFT JOIN ${ref("stg_ekpo")} AS oc
+  ON sp.banfn = oc.banfn AND sp.bnfpo = oc.bnfpo
+LEFT JOIN ${ref("stg_eket")} AS en
+  ON oc.ebeln = en.ebeln AND oc.ebelp = en.ebelp

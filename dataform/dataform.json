@@ -1,9 +1,7 @@
 {
   "warehouse": "bigquery",
-  "defaultSchema": "procurement_analytics",
+  "defaultSchema": "marts",
   "assertionSchema": "procurement_analytics_assertions",
-  "defaultDatabase": "TU_PROYECTO_ID",
-  "gcloudProjectId": "TU_PROYECTO_ID",
-  "defaultDataset": "procurement_analytics",
-  "assertionDataset": "procurement_analytics_assertions"
+  "defaultDatabase": "procurement-pipeline-demo",
+  "gcloudProjectId": "procurement-pipeline-demo"
 }

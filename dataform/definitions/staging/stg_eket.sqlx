@@ -1,0 +1,17 @@
+config {
+  type: "table",
+  schema: "staging",
+  description: "Staging: Fechas de entrega de OC normalizadas",
+  tags: ["staging"]
+}
+
+SELECT
+  CAST(EBELN AS STRING)                        AS ebeln,
+  CAST(EBELP AS STRING)                        AS ebelp,
+  CAST(EINDT AS DATE)                          AS fecha_entrega_programada,
+  CAST(MENGE AS FLOAT64)                       AS cantidad_programada,
+  COALESCE(CAST(WEMNG AS FLOAT64), 0.0)        AS cantidad_entregada,
+  CURRENT_TIMESTAMP()                          AS _loaded_at
+FROM ${ref("eket")}
+WHERE EBELN IS NOT NULL
+  AND EBELP IS NOT NULL

@@ -1,0 +1,159 @@
+name: CI — Procurement Analytics Pipeline
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+env:
+  PYTHON_VERSION: "3.11"
+
+jobs:
+  # ────────────────────────────────────────────────────────
+  # Lint y formato de código
+  # ────────────────────────────────────────────────────────
+  lint:
+    name: Lint (flake8 + black)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install linters
+        run: pip install flake8 black
+
+      - name: flake8
+        run: flake8 cloudfunctions/ dags/ config/ tests/ --max-line-length=100 --ignore=E501,W503
+
+      - name: black (check only)
+        run: black --check cloudfunctions/ dags/ config/ tests/
+
+  # ────────────────────────────────────────────────────────
+  # Tests unitarios
+  # ────────────────────────────────────────────────────────
+  unit-tests:
+    name: Unit Tests
+    runs-on: ubuntu-latest
+    needs: lint
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Run unit tests with coverage
+        run: |
+          pytest tests/unit/ \
+            -v \
+            --tb=short \
+            --cov=cloudfunctions/upload_to_gcs \
+            --cov=dags \
+            --cov=config \
+            --cov-report=xml \
+            --cov-report=term-missing \
+            --cov-fail-under=80
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v4
+        with:
+          file: coverage.xml
+          fail_ci_if_error: false
+
+  # ────────────────────────────────────────────────────────
+  # Validación de Terraform
+  # ────────────────────────────────────────────────────────
+  terraform-validate:
+    name: Terraform Validate & Format
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.7.0"
+
+      - name: Terraform Format Check
+        working-directory: terraform
+        run: terraform fmt -check -recursive
+
+      - name: Terraform Init (sin backend)
+        working-directory: terraform
+        run: terraform init -backend=false
+
+      - name: Terraform Validate
+        working-directory: terraform
+        run: terraform validate
+
+  # ────────────────────────────────────────────────────────
+  # Validación de SQL en Dataform (sintaxis)
+  # ────────────────────────────────────────────────────────
+  dataform-lint:
+    name: Dataform — SQL Lint
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Dataform CLI
+        run: npm install -g @dataform/cli@3
+
+      - name: Dataform compile (dry-run)
+        working-directory: dataform
+        run: |
+          dataform compile \
+            --vars="projectId=procurement-pipeline-demo" \
+            --json > /dev/null && echo "Dataform compile OK"
+
+  # ────────────────────────────────────────────────────────
+  # Tests de integración (sólo en merge a main con secrets)
+  # ────────────────────────────────────────────────────────
+  integration-tests:
+    name: Integration Tests (GCP)
+    runs-on: ubuntu-latest
+    needs: unit-tests
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Authenticate to GCP
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Run integration tests
+        env:
+          PROJECT_ID:   ${{ secrets.GCP_PROJECT_ID }}
+          BUCKET_NAME:  ${{ secrets.GCP_BUCKET_NAME }}
+          DATASET_RAW:  ${{ secrets.GCP_DATASET_RAW }}
+        run: |
+          pytest tests/integration/ \
+            -v \
+            -m integration \
+            --tb=short

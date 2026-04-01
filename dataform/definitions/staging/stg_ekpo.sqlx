@@ -1,0 +1,23 @@
+config {
+  type: "table",
+  schema: "staging",
+  description: "Staging: Posiciones de Órdenes de Compra normalizadas",
+  tags: ["staging"]
+}
+
+SELECT
+  CAST(EBELN AS STRING)                        AS ebeln,
+  CAST(EBELP AS STRING)                        AS ebelp,
+  CAST(BANFN AS STRING)                        AS banfn,
+  CAST(BNFPO AS STRING)                        AS bnfpo,
+  TRIM(UPPER(MATNR))                           AS matnr,
+  CAST(NETWR AS FLOAT64)                       AS valor_oc,
+  TRIM(WERKS)                                  AS werks,
+  TRIM(LIFNR)                                  AS proveedor,
+  CAST(BEDAT AS DATE)                          AS fecha_oc,
+  COALESCE(TRIM(WAERS), 'USD')                 AS moneda,
+  CURRENT_TIMESTAMP()                          AS _loaded_at
+FROM ${ref("ekpo")}
+WHERE EBELN IS NOT NULL
+  AND EBELP IS NOT NULL
+  AND NETWR > 0

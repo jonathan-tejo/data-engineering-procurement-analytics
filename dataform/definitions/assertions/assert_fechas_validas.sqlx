@@ -1,0 +1,17 @@
+config {
+  type: "assertion",
+  description: "Calidad: la fecha de OC debe ser posterior a la fecha de solicitud, y la entrega posterior a la OC",
+  tags: ["quality", "dates"]
+}
+
+SELECT *
+FROM ${ref("compras")}
+WHERE
+  -- La OC no puede ser anterior a la solicitud
+  (fecha_oc IS NOT NULL AND fecha_solicitud IS NOT NULL AND fecha_oc < fecha_solicitud)
+  OR
+  -- La entrega no puede ser anterior a la OC
+  (fecha_entrega_programada IS NOT NULL AND fecha_oc IS NOT NULL AND fecha_entrega_programada < fecha_oc)
+  OR
+  -- Fechas de solicitud anteriores al año 2000 son inválidas
+  (fecha_solicitud < '2000-01-01')

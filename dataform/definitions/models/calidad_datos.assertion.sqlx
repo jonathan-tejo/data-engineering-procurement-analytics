@@ -1,9 +1,13 @@
 config {
-  type: "assertion"
+  type: "assertion",
+  description: "Calidad: no deben existir registros con campos críticos nulos en la tabla compras",
+  tags: ["quality", "nulls"]
 }
 
 SELECT *
 FROM ${ref("compras")}
 WHERE cantidad_solicitada IS NULL
    OR valor_oc IS NULL
-   OR fecha_entrega IS NULL
+   OR fecha_solicitud IS NULL
+   OR matnr IS NULL
+   OR werks IS NULL

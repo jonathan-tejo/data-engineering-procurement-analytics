@@ -1,0 +1,75 @@
+config {
+  type: "table",
+  schema: "procurement_analytics",
+  description: "Análisis del ciclo de compras: clasificación por velocidad y alertas de desviación",
+  tags: ["marts", "ciclo"]
+}
+
+WITH ciclos AS (
+  SELECT
+    banfn,
+    bnfpo,
+    ebeln,
+    matnr,
+    werks,
+    proveedor,
+    fecha_solicitud,
+    fecha_oc,
+    fecha_entrega_programada,
+    estado_entrega,
+    valor_oc,
+    dias_sp_a_oc,
+    dias_oc_a_entrega,
+    dias_ciclo_total,
+    diferencia_entrega,
+
+    -- Benchmark: percentil 75 del ciclo total (valor calculado sobre el histórico)
+    PERCENTILE_CONT(dias_ciclo_total, 0.75) OVER ()                        AS p75_ciclo_total,
+    AVG(dias_ciclo_total) OVER (PARTITION BY werks)                        AS promedio_ciclo_planta,
+    AVG(valor_oc) OVER (PARTITION BY matnr)                                AS valor_promedio_material
+  FROM ${ref("compras")}
+  WHERE dias_ciclo_total IS NOT NULL
+)
+
+SELECT
+  banfn,
+  bnfpo,
+  ebeln,
+  matnr,
+  werks,
+  proveedor,
+  fecha_solicitud,
+  fecha_oc,
+  fecha_entrega_programada,
+  estado_entrega,
+  valor_oc,
+  dias_sp_a_oc,
+  dias_oc_a_entrega,
+  dias_ciclo_total,
+  diferencia_entrega,
+
+  -- Clasificación de velocidad del ciclo
+  CASE
+    WHEN dias_ciclo_total <= 15  THEN 'rapido'
+    WHEN dias_ciclo_total <= 30  THEN 'normal'
+    WHEN dias_ciclo_total <= 60  THEN 'lento'
+    ELSE 'critico'
+  END                                                                       AS clasificacion_ciclo,
+
+  -- Alerta si supera el P75 del ciclo
+  CASE
+    WHEN dias_ciclo_total > p75_ciclo_total THEN TRUE
+    ELSE FALSE
+  END                                                                       AS alerta_ciclo_largo,
+
+  -- Desviación respecto al promedio de la planta
+  ROUND(dias_ciclo_total - promedio_ciclo_planta, 1)                        AS desviacion_vs_planta,
+
+  -- Desviación de valor vs promedio del material
+  ROUND(valor_oc - valor_promedio_material, 2)                              AS desviacion_valor_vs_material,
+
+  -- Flag de riesgo presupuestario (valor 20% mayor al promedio)
+  valor_oc > valor_promedio_material * 1.2                                  AS alerta_precio_alto,
+
+  CURRENT_TIMESTAMP()                                                       AS _loaded_at
+FROM ciclos

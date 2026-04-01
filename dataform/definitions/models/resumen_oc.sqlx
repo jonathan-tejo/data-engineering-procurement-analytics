@@ -1,12 +1,41 @@
 config {
-  type: "table"
+  type: "table",
+  schema: "procurement_analytics",
+  description: "Resumen de órdenes de compra por material, planta y proveedor",
+  tags: ["marts", "summary"],
+  bigquery: {
+    clusterBy: ["werks", "matnr"]
+  }
 }
 
 SELECT
-  MATNR,
-  WERKS,
-  COUNT(DISTINCT EBELN) AS total_oc,
-  SUM(valor_oc) AS total_valor_oc,
-  SUM(cantidad_entregada) AS total_entregado
+  matnr,
+  werks,
+  proveedor,
+  moneda,
+
+  COUNT(DISTINCT ebeln)                                    AS total_oc,
+  COUNT(*)                                                 AS total_lineas,
+  SUM(valor_oc)                                            AS valor_total_oc,
+  AVG(valor_oc)                                            AS valor_promedio_oc,
+  MAX(valor_oc)                                            AS valor_maximo_oc,
+  MIN(valor_oc)                                            AS valor_minimo_oc,
+
+  SUM(cantidad_programada)                                 AS cantidad_total_programada,
+  SUM(cantidad_entregada)                                  AS cantidad_total_entregada,
+  ROUND(
+    SAFE_DIVIDE(SUM(cantidad_entregada), SUM(cantidad_programada)) * 100, 2
+  )                                                        AS pct_cumplimiento_entrega,
+
+  COUNTIF(estado_entrega = 'entrega_completa')             AS lineas_entrega_completa,
+  COUNTIF(estado_entrega = 'entrega_parcial')              AS lineas_entrega_parcial,
+  COUNTIF(estado_entrega = 'sin_entrega')                  AS lineas_sin_entrega,
+
+  AVG(dias_ciclo_total)                                    AS dias_ciclo_promedio,
+  MIN(fecha_solicitud)                                     AS primera_solicitud,
+  MAX(fecha_solicitud)                                     AS ultima_solicitud,
+
+  CURRENT_TIMESTAMP()                                      AS _loaded_at
+
 FROM ${ref("compras")}
-GROUP BY MATNR, WERKS
+GROUP BY matnr, werks, proveedor, moneda
